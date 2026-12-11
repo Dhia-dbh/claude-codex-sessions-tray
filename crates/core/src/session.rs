@@ -71,12 +71,13 @@ pub struct Session {
     pub started: u64,
 }
 
-/// `SESSIONS_STATE_DIR`, else the per-user cache directory (`%LOCALAPPDATA%` on Windows).
+/// `SESSIONS_STATE_DIR`, else the per-user data directory: `%LOCALAPPDATA%` on Windows, `~/Library/Application
+/// Support` on macOS (not `~/Library/Caches`, which macOS may empty under a running session).
 pub fn state_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("SESSIONS_STATE_DIR") {
         return PathBuf::from(dir);
     }
-    dirs::cache_dir()
+    dirs::data_local_dir()
         .unwrap_or_else(std::env::temp_dir)
         .join("claude-codex-sessions")
 }

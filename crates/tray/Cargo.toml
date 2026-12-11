@@ -4,13 +4,12 @@ description = "Tray icon showing what every Claude Code and Codex session is doi
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 
-[dependencies]
+# The tray runs on Windows and macOS; Linux builds of the workspace (core, hook, tests) don't need the GUI
+# libraries (the GNOME extension is the Linux app).
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 sessions-core = { path = "../core" }
-
-# The tray itself is Windows-only for now, so Linux and macOS builds of the workspace (core, hook, tests)
-# don't need the GUI libraries.
-[target.'cfg(windows)'.dependencies]
 tray-icon = "0.21"
 tao = "0.34"
 notify = "8"

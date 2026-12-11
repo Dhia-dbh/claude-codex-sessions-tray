@@ -4,6 +4,7 @@ description = "Claude Code / Codex hook: records a session's state for the tray 
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [[bin]]
 name = "claude-codex-sessions-hook"

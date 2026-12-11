@@ -16,13 +16,17 @@ urgent session. The Windows counterpart of the GNOME extension
   settings, so the hook is wired into `settings.json` by absolute path and doesn't need `claude` on `PATH`.
 - **The hook is its own console program** (`claude-codex-sessions-hook`), not a mode of the tray app: the tray has
   no console, and a hook starts on every Claude Code event, so it must start fast.
-- **State is a file per session** in `%LOCALAPPDATA%\claude-codex-sessions\`, watched with the file-system
-  change API for instant updates.
+- **State is a file per session** in `%LOCALAPPDATA%\claude-codex-sessions\` (macOS:
+  `~/Library/Application Support/claude-codex-sessions/`), watched with the file-system change API for instant
+  updates.
+- **One codebase, two releases.** Only `crates/platform` knows the OS; CI builds and tests on Windows, macOS and
+  Linux, so the macOS release is a matter of filling in `macos.rs` and packaging.
 
 ```
-crates/core   session model, hook transitions, account naming (builds and tests anywhere)
-crates/hook   claude-codex-sessions-hook: Claude Code / Codex hook
-crates/tray   claude-codex-sessions-tray: the tray app (Windows only for now)
+crates/core       session model, hook transitions, account naming (no OS calls; builds and tests anywhere)
+crates/platform   everything OS-specific: processes, raising a terminal, typing into it (windows.rs, macos.rs)
+crates/hook       claude-codex-sessions-hook: Claude Code / Codex hook
+crates/tray       claude-codex-sessions-tray: the tray app (Windows first; macOS builds, ships later)
 ```
 
 ## Roadmap
@@ -38,9 +42,20 @@ crates/tray   claude-codex-sessions-tray: the tray app (Windows only for now)
 ## Build
 
 ```sh
-cargo build --release --workspace   # on Windows, builds the tray too
+cargo build --release --workspace   # on Windows and macOS, builds the tray too
 cargo test --workspace              # anywhere
 ```
+
+On Linux, the Windows build runs under Wine. You need the `x86_64-pc-windows-gnu` Rust target and mingw-w64:
+
+```sh
+scripts/wine.sh tray                    # the tray in a Wine desktop with a taskbar
+scripts/wine.sh hook app Notification   # send it a hook event: the icon turns red
+scripts/wine.sh test                    # the tests, as Windows programs
+```
+
+The icon, its colours, the tooltip and the file watcher behave as on Windows. Clicks and menus don't: Wine stubs
+`Shell_NotifyIconGetRect`, and tray-icon ignores clicks without it.
 
 ## License
 

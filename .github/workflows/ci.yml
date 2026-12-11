@@ -24,7 +24,20 @@ jobs:
             target/release/claude-codex-sessions-tray.exe
             target/release/claude-codex-sessions-hook.exe
 
-  linux:   # the core and the hook build everywhere; the tray is Windows-only for now
+  # The macOS release comes after the Windows one; until then this keeps the shared code building there, so the
+  # port only has to fill in crates/platform/src/macos.rs.
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+
+  linux:   # the core and the hook build everywhere; the tray runs on Windows and macOS
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -1,16 +1,16 @@
 // no console window for the tray app
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
-#[cfg(windows)]
-mod windows;
+#[cfg(any(windows, target_os = "macos"))]
+mod app;
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 fn main() {
-    windows::run();
+    app::run();
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 fn main() {
-    eprintln!("claude-codex-sessions-tray only runs on Windows for now (GNOME: see gnome-claude-codex-sessions).");
+    eprintln!("claude-codex-sessions-tray runs on Windows and macOS (GNOME: see gnome-claude-codex-sessions).");
     std::process::exit(1);
 }
