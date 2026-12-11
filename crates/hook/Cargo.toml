@@ -1,0 +1,14 @@
+[package]
+name = "sessions-hook"
+description = "Claude Code / Codex hook: records a session's state for the tray app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "claude-codex-sessions-hook"
+path = "src/main.rs"
+
+[dependencies]
+sessions-core = { path = "../core" }
+serde_json.workspace = true

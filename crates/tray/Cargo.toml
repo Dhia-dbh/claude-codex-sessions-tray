@@ -1,0 +1,16 @@
+[package]
+name = "claude-codex-sessions-tray"
+description = "Tray icon showing what every Claude Code and Codex session is doing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+sessions-core = { path = "../core" }
+
+# The tray itself is Windows-only for now, so Linux and macOS builds of the workspace (core, hook, tests)
+# don't need the GUI libraries.
+[target.'cfg(windows)'.dependencies]
+tray-icon = "0.21"
+tao = "0.34"
+notify = "8"
