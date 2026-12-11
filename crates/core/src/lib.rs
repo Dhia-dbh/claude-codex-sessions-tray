@@ -3,5 +3,6 @@
 pub mod account;
 pub mod hook;
 pub mod session;
+pub mod wiring;
 
 pub use session::{Agent, Session, State};

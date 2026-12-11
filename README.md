@@ -31,8 +31,9 @@ crates/tray       claude-codex-sessions-tray: the tray app (Windows first; macOS
 
 ## Roadmap
 
-- [ ] Wire the hook into every `%USERPROFILE%\.claude*` `settings.json` and `.codex*` `hooks.json`
-- [ ] Walk up to the claude / codex process for the pid (live vs killed sessions)
+- [x] Wire the hook into every `%USERPROFILE%\.claude*` `settings.json` and `.codex*` `hooks.json`
+  (`claude-codex-sessions-hook install`, `uninstall`)
+- [x] Walk up to the claude / codex process for the pid (live vs killed sessions)
 - [ ] Flyout: sessions by agent and account, mute, click to raise the terminal
 - [ ] Usage limits (5-hour and weekly) from the status-line payload, falling back to the stored OAuth credentials
 - [ ] Resume after a limit (optional; needs a `claude` binary, found on `PATH` or in the VS Code extension)

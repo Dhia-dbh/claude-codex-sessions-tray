@@ -56,8 +56,14 @@ fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
-/// Apply one hook event to the state directory.
-pub fn handle(dir: &Path, agent: Agent, input: &HookInput) -> io::Result<()> {
+/// Apply one hook event to the state directory. `process` finds the claude / codex process the hook runs under, as
+/// its pid and start time; it is asked only when the event changes the session's file.
+pub fn handle(
+    dir: &Path,
+    agent: Agent,
+    input: &HookInput,
+    process: impl FnOnce() -> Option<(u32, u64)>,
+) -> io::Result<()> {
     if input.session_id.is_empty() {
         return Ok(());
     }
@@ -75,6 +81,7 @@ pub fn handle(dir: &Path, agent: Agent, input: &HookInput) -> io::Result<()> {
 
     fs::create_dir_all(dir)?;
     let config = config_dir(agent).unwrap_or_default();
+    let (pid, pidstart) = process().unwrap_or((0, 0));
     let updated = now();
     let session = Session {
         session: input.session_id.clone(),
@@ -89,9 +96,8 @@ pub fn handle(dir: &Path, agent: Agent, input: &HookInput) -> io::Result<()> {
         cwd: input.cwd.clone(),
         // only a waiting session says what it asks
         message: if state == State::Waiting { input.message.clone() } else { String::new() },
-        // TODO: walk up to the claude / codex process (needed to tell live sessions from killed ones)
-        pid: 0,
-        pidstart: 0,
+        pid,
+        pidstart,
         updated,
         started: previous.map_or(updated, |s| s.started),
     };
@@ -128,17 +134,26 @@ mod tests {
     }
 
     #[test]
+    fn an_ignored_event_looks_for_no_process() {
+        let dir = tempfile::tempdir().unwrap();
+        handle(dir.path(), Agent::Claude, &input("s1", "PreToolUse"), || panic!("no process to find")).unwrap();
+        assert!(load_sessions(dir.path()).is_empty());
+    }
+
+    #[test]
     fn a_session_lives_from_start_to_end() {
         let dir = tempfile::tempdir().unwrap();
-        handle(dir.path(), Agent::Claude, &input("s1", "UserPromptSubmit")).unwrap();
-        handle(dir.path(), Agent::Claude, &input("s2", "Stop")).unwrap();
+        handle(dir.path(), Agent::Claude, &input("s1", "UserPromptSubmit"), || Some((42, 1000))).unwrap();
+        handle(dir.path(), Agent::Claude, &input("s2", "Stop"), || None).unwrap();
         let sessions = load_sessions(dir.path());
         assert_eq!(sessions.len(), 2);
         assert_eq!(sessions[0].state, State::Working);
         assert_eq!(sessions[0].project, "app");
+        assert_eq!((sessions[0].pid, sessions[0].pidstart), (42, 1000));
+        assert_eq!((sessions[1].pid, sessions[1].pidstart), (0, 0));
         assert_eq!(worst_state(&sessions), Some(State::Working));
 
-        handle(dir.path(), Agent::Claude, &input("s1", "SessionEnd")).unwrap();
+        handle(dir.path(), Agent::Claude, &input("s1", "SessionEnd"), || panic!("no process to find")).unwrap();
         assert_eq!(load_sessions(dir.path()).len(), 1);
     }
 }

@@ -129,7 +129,8 @@ mod tests {
 
     #[test]
     fn the_tooltip_fits_and_has_no_mnemonic() {
-        let states = [State::Limited, State::Waiting, State::Working, State::Monitor, State::Shell, State::Done, State::Idle];
+        use State::*;
+        let states = [Limited, Waiting, Working, Monitor, Shell, Done, Idle];
         for tip in states.map(|s| tooltip(Some(s), 99)).into_iter().chain([tooltip(None, 0)]) {
             assert!(tip.chars().count() < 64, "{tip}");
             assert!(!tip.contains('&'), "{tip}");

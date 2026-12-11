@@ -1,3 +1,4 @@
+use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -15,6 +16,21 @@ impl Agent {
         match self {
             Agent::Claude => "claude",
             Agent::Codex => "codex",
+        }
+    }
+
+    /// Whether a process (its name and command line) is this agent. Claude Code is `claude`, or `node` running the
+    /// npm package (on Linux and macOS that one renames itself `claude`, on Windows it stays `node.exe`). Codex is
+    /// `codex`, or the npm package's native binary, named after its target (`codex-x86_64-pc-windows-msvc.exe`).
+    pub fn is_process(self, name: &str, cmd: &[OsString]) -> bool {
+        let name = name.to_ascii_lowercase();
+        let name = name.strip_suffix(".exe").unwrap_or(&name);
+        match self {
+            Agent::Claude => {
+                name == "claude"
+                    || name == "node" && cmd.iter().any(|a| a.to_string_lossy().contains("claude-code"))
+            }
+            Agent::Codex => name == "codex" || name.starts_with("codex-"),
         }
     }
 }
@@ -104,4 +120,28 @@ pub fn load_sessions(dir: &Path) -> Vec<Session> {
 /// The state the tray icon shows: the most urgent one, or None when there are no sessions.
 pub fn worst_state(sessions: &[Session]) -> Option<State> {
     sessions.iter().map(|s| s.state).min()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cmd(args: &[&str]) -> Vec<OsString> {
+        args.iter().map(OsString::from).collect()
+    }
+
+    #[test]
+    fn knows_the_agents_processes() {
+        assert!(Agent::Claude.is_process("claude", &[]));
+        assert!(Agent::Claude.is_process("Claude.exe", &[]));
+        let npm = cmd(&["node", "C:/Users/a/AppData/Roaming/npm/node_modules/@anthropic-ai/claude-code/cli.js"]);
+        assert!(Agent::Claude.is_process("node.exe", &npm));
+        assert!(!Agent::Claude.is_process("node.exe", &cmd(&["node", "server.js"])));
+        assert!(!Agent::Claude.is_process("claude-codex-sessions-hook.exe", &[]));
+        assert!(!Agent::Claude.is_process("bash.exe", &[]));
+
+        assert!(Agent::Codex.is_process("codex", &[]));
+        assert!(Agent::Codex.is_process("codex-x86_64-pc-windows-msvc.exe", &[]));
+        assert!(!Agent::Codex.is_process("claude", &[]));
+    }
 }

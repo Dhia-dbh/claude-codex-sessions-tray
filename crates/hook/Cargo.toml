@@ -13,3 +13,5 @@ path = "src/main.rs"
 [dependencies]
 sessions-core = { path = "../core" }
 serde_json.workspace = true
+sessions-platform = { path = "../platform" }
+dirs.workspace = true
