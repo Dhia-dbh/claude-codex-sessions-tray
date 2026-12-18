@@ -12,7 +12,8 @@
 - `claude-codex-sessions-<version>-<arch>-setup.exe`, the installer (`packaging/windows/claude-codex-sessions.iss`);
 - `claude-codex-sessions-<version>-<arch>-portable.zip`, the two programs and the license;
 
-and publishes them in a GitHub Release with `SHA256SUMS.txt` and generated notes. The workflow refuses a tag that
+and publishes them in a GitHub Release with `SHA256SUMS.txt` and generated notes. Versions before 1.0, and tags
+with a suffix (`v1.2.0-rc1`), are published as pre-releases. The workflow refuses a tag that
 doesn't match the workspace version. Run by hand (Actions → Release → Run workflow), it builds the same files as
 artifacts, without a release.
 
