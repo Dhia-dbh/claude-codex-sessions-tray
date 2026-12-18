@@ -20,7 +20,8 @@ Feature complete for Windows; to be tried on a real Windows machine before 1.0.
 - **Hook**: records the Codex daemon as a thread's host and its terminal's `codex` as its process; skips Codex's
   background agents (no transcript); says what a waiting Codex session wants to run; removes a session's mute and
   plan when it ends; refuses session ids that could leave the state dir; writes files whole, retrying a rename that
-  Windows refuses for a moment; reads `settings.json` written with a BOM. New subcommands: `status-line`,
+  Windows refuses for a moment; reads `settings.json` written with a BOM. A session's environment is read
+  whatever the case of its variables' names, as Windows has them. New subcommands: `status-line`,
   `resume-wait`, `limits`, `plan`.
 - **Installer**: per user, no administrator rights, x64 and arm64; wires and unwires the hooks; a portable zip too.
 - **CI and releases**: Windows, macOS and Linux checks; the installer built on every Windows run; a release workflow
