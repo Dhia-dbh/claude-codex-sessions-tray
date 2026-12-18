@@ -1,0 +1,84 @@
+name: Release
+
+# Push a tag named after the workspace version (Cargo.toml: version = "1.2.3" -> tag v1.2.3). The release carries the
+# assets of the platforms that are ready: Windows x64 and arm64 for now. Run by hand (workflow_dispatch), it builds
+# the same assets as artifacts, without a release.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    strategy:
+      matrix:
+        include:
+          - arch: x64
+            target: x86_64-pc-windows-msvc
+          - arch: arm64
+            target: aarch64-pc-windows-msvc
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - name: Version
+        id: version
+        shell: pwsh
+        run: |
+          $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          if ("${{ github.ref_type }}" -eq "tag" -and "${{ github.ref_name }}" -ne "v$version") {
+            throw "the tag ${{ github.ref_name }} doesn't match the workspace version $version"
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - run: cargo build --release --locked --target ${{ matrix.target }} -p claude-codex-sessions-tray -p sessions-hook
+      - name: Installer and portable zip
+        shell: pwsh
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          $bin = "target\${{ matrix.target }}\release"
+          $iscc = Get-ChildItem "C:\Program Files*\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup --no-progress -y | Out-Null
+            $iscc = Get-ChildItem "C:\Program Files*\Inno Setup*\ISCC.exe" | Select-Object -First 1
+          }
+          & $iscc.FullName /Q "/DVersion=$version" "/DArch=${{ matrix.arch }}" "/DBinDir=..\..\$bin" packaging\windows\claude-codex-sessions.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -Path "$bin\claude-codex-sessions-tray.exe", "$bin\claude-codex-sessions-hook.exe", LICENSE `
+            -DestinationPath "dist\claude-codex-sessions-$version-${{ matrix.arch }}-portable.zip"
+      # Code signing (SignPath Foundation or Azure Trusted Signing) goes here once a certificate is set up: see
+      # docs/releasing.md. Unsigned builds work; SmartScreen warns about them until they have a reputation.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-${{ matrix.arch }}
+          path: dist/*
+
+  # The macOS release comes after the Windows one (a universal .app in a notarized .dmg, and a Homebrew cask).
+  macos:
+    if: false
+    runs-on: macos-latest
+    steps:
+      - run: echo "not yet"
+
+  release:
+    needs: windows
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: windows-*
+          merge-multiple: true
+          path: dist
+      - run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
