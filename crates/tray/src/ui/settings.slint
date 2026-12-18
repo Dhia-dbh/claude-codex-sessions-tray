@@ -1,0 +1,391 @@
+// The settings window, in four pages: Settings, Accounts (names and order), Colours (what the lights, marks, bars and
+// buttons mean) and About. Every change is saved at once (the app's `changed` handler), and applies to the icon and
+// the flyout straight away.
+
+import { TabWidget, ScrollView, Switch, SpinBox, LineEdit, Button, GroupBox, Palette, AboutSlint } from "std-widgets.slint";
+import { Theme, Light, Mark, Bar, IconButton } from "common.slint";
+
+// An account in the Accounts page. heading: a row naming the agent instead (title).
+export struct AccountRow {
+    heading: bool,
+    agent: int,
+    key: string,
+    id: string,
+    path: string,
+    name: string,
+    first: bool,
+    last: bool,
+}
+
+component Label inherits VerticalLayout {
+    in property <string> title;
+    in property <string> subtitle;
+    horizontal-stretch: 1;
+    alignment: center;
+    spacing: 2px;
+    Text { text: root.title; wrap: word-wrap; }
+    if root.subtitle != "": Text { text: root.subtitle; font-size: 0.85rem; color: Theme.dim; wrap: word-wrap; }
+}
+
+component SwitchRow inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> subtitle;
+    in-out property <bool> checked;
+    callback toggled();
+    spacing: 16px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    Label { title: root.title; subtitle: root.subtitle; }
+    Switch {
+        checked <=> root.checked;
+        toggled => { root.toggled(); }
+    }
+}
+
+component NumberRow inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <int> minimum;
+    in property <int> maximum;
+    in-out property <int> value;
+    callback edited();
+    spacing: 16px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    Label { title: root.title; subtitle: root.subtitle; }
+    SpinBox {
+        width: 110px;
+        minimum: root.minimum;
+        maximum: root.maximum;
+        value <=> root.value;
+        edited => { root.edited(); }
+    }
+}
+
+component Legend inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> subtitle;
+    spacing: 14px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    Rectangle {
+        width: 52px;
+        @children
+    }
+    Label { title: root.title; subtitle: root.subtitle; }
+}
+
+component Link inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <string> url;
+    callback open(string);
+    padding-top: 4px;
+    padding-bottom: 4px;
+    Label { title: root.title; subtitle: root.subtitle; }
+    Button {
+        text: "Open";
+        clicked => { root.open(root.url); }
+    }
+}
+
+export component SettingsWindow inherits Window {
+    in-out property <int> page;
+    in-out property <bool> show-idle;
+    in-out property <bool> show-done;
+    in-out property <bool> pulse-waiting;
+    in-out property <bool> show-limits;
+    in-out property <bool> show-messages;
+    in-out property <bool> reset-clock;
+    in-out property <int> weekly-sections;
+    in-out property <bool> limits-auto-check;
+    in-out property <int> limits-check-minutes;
+    in-out property <bool> auto-resume;
+    in-out property <bool> autostart;
+    in-out property <int> refresh-interval;
+    in-out property <int> limits-interval;
+    in property <[AccountRow]> accounts;
+    in property <string> version;
+    in property <string> hook-status;
+    callback changed();
+    callback autostart-toggled(bool);
+    callback rename(string, string);
+    callback move(string, int);
+    callback wire-hooks(bool);
+    callback open-url(string);
+
+    title: "Claude & Codex Sessions";
+    preferred-width: 620px;
+    preferred-height: 680px;
+    min-width: 480px;
+    min-height: 420px;
+    background: Palette.background;
+
+    TabWidget {
+        current-index <=> root.page;
+        Tab {
+            title: "Settings";
+            ScrollView {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 12px;
+                    alignment: start;
+                    GroupBox {
+                        title: "Sessions";
+                        VerticalLayout {
+                            SwitchRow {
+                                title: "Show idle sessions";
+                                subtitle: "Sessions not doing anything since they started";
+                                checked <=> root.show-idle;
+                                toggled => { root.changed(); }
+                            }
+                            SwitchRow {
+                                title: "Show finished sessions";
+                                subtitle: "Sessions whose last turn has ended";
+                                checked <=> root.show-done;
+                                toggled => { root.changed(); }
+                            }
+                        }
+                    }
+                    GroupBox {
+                        title: "Tray icon";
+                        VerticalLayout {
+                            SwitchRow {
+                                title: "Pulse when a session needs you";
+                                checked <=> root.pulse-waiting;
+                                toggled => { root.changed(); }
+                            }
+                            SwitchRow {
+                                title: "Show usage limits in the icon";
+                                subtitle: "Each account's 5h and weekly bars under its light. The flyout always shows them";
+                                checked <=> root.show-limits;
+                                toggled => { root.changed(); }
+                            }
+                            SwitchRow {
+                                title: "Start when you sign in";
+                                checked <=> root.autostart;
+                                toggled => { root.autostart-toggled(self.checked); }
+                            }
+                        }
+                    }
+                    GroupBox {
+                        title: "Flyout";
+                        VerticalLayout {
+                            SwitchRow {
+                                title: "Show what a waiting session is asking";
+                                checked <=> root.show-messages;
+                                toggled => { root.changed(); }
+                            }
+                            SwitchRow {
+                                title: "Show when limits reset as a time of day";
+                                subtitle: "Such as “resets at 19:55”, with the time left on hover. Off, the time left, with the time of day on hover";
+                                checked <=> root.reset-clock;
+                                toggled => { root.changed(); }
+                            }
+                        }
+                    }
+                    GroupBox {
+                        title: "Usage limits";
+                        VerticalLayout {
+                            Text {
+                                text: "As sessions work, their limits are updated: Claude Code tells its status line, and Codex is asked. Each account in the flyout also has a button to check them now.";
+                                wrap: word-wrap;
+                                font-size: 0.85rem;
+                                color: Theme.dim;
+                            }
+                            NumberRow {
+                                title: "Sections on the weekly bar";
+                                subtitle: "Small marks split the weekly bar in the flyout into this many equal shares, such as 7 for a day each. 1 for none";
+                                minimum: 1;
+                                maximum: 7;
+                                value <=> root.weekly-sections;
+                                edited => { root.changed(); }
+                            }
+                            SwitchRow {
+                                title: "Check them on a timer";
+                                subtitle: "Every account with a session, idle ones too. Off, limits only update as sessions work";
+                                checked <=> root.limits-auto-check;
+                                toggled => { root.changed(); }
+                            }
+                            NumberRow {
+                                title: "Minutes between checks";
+                                minimum: 5;
+                                maximum: 1440;
+                                value <=> root.limits-check-minutes;
+                                edited => { root.changed(); }
+                            }
+                            SwitchRow {
+                                title: "Resume sessions when their limit resets";
+                                subtitle: "A session stopped by its usage limit carries on by itself once the limit resets. The alarm button in the flyout does this for one session";
+                                checked <=> root.auto-resume;
+                                toggled => { root.changed(); }
+                            }
+                        }
+                    }
+                    GroupBox {
+                        title: "Advanced";
+                        VerticalLayout {
+                            NumberRow {
+                                title: "Background check interval (seconds)";
+                                subtitle: "How often to look for crashed sessions, Monitor scripts and background shells. Hook updates show at once";
+                                minimum: 1;
+                                maximum: 300;
+                                value <=> root.refresh-interval;
+                                edited => { root.changed(); }
+                            }
+                            NumberRow {
+                                title: "Codex limits check interval (seconds)";
+                                subtitle: "How often to ask Codex for the limits of accounts with a working session. Idle accounts are not asked";
+                                minimum: 60;
+                                maximum: 3600;
+                                value <=> root.limits-interval;
+                                edited => { root.changed(); }
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                padding-top: 4px;
+                                Label {
+                                    title: "Hooks";
+                                    subtitle: root.hook-status != "" ? root.hook-status : "Wire the hook into every ~/.claude* and ~/.codex* account, for one created since the install";
+                                }
+                                Button { text: "Wire"; clicked => { root.wire-hooks(true); } }
+                                Button { text: "Unwire"; clicked => { root.wire-hooks(false); } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Tab {
+            title: "Accounts";
+            ScrollView {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 6px;
+                    alignment: start;
+                    Text {
+                        text: "The name shown for each account, and their order in the icon and the flyout. An account is its config dir: ~/.claude-work is “work”, ~/.claude is “default” (CLAUDE_CONFIG_DIR, and CODEX_HOME for Codex).";
+                        wrap: word-wrap;
+                        font-size: 0.85rem;
+                        color: Theme.dim;
+                    }
+                    if root.accounts.length == 0: Text { text: "No account found yet: run a session, or sign in to Claude Code or Codex."; }
+                    for a in root.accounts: HorizontalLayout {
+                        spacing: 8px;
+                        padding-top: a.heading ? 10px : 2px;
+                        if a.heading: HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            Mark { agent: a.agent; }
+                            Text { text: a.id; font-weight: 700; vertical-alignment: center; }
+                        }
+                        if !a.heading: Label { title: a.id; subtitle: a.path; }
+                        if !a.heading: LineEdit {
+                            width: 180px;
+                            text: a.name;
+                            placeholder-text: a.id;
+                            edited(text) => { root.rename(a.key, text); }
+                        }
+                        if !a.heading: Button { text: "↑"; enabled: !a.first; clicked => { root.move(a.key, -1); } }
+                        if !a.heading: Button { text: "↓"; enabled: !a.last; clicked => { root.move(a.key, 1); } }
+                    }
+                }
+            }
+        }
+        Tab {
+            title: "Colours";
+            ScrollView {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 12px;
+                    alignment: start;
+                    GroupBox {
+                        title: "Lights";
+                        VerticalLayout {
+                            Text {
+                                text: "Each session in the flyout has one. In the tray icon, each account has the light of its most urgent unmuted session, in this order";
+                                wrap: word-wrap; font-size: 0.85rem; color: Theme.dim;
+                            }
+                            Legend { title: "Hit its usage limit"; subtitle: "Its turn stopped on a usage limit"; Light { state: "limited"; } }
+                            Legend { title: "Needs you"; subtitle: "A permission prompt or a question; pulses in the icon"; Light { state: "waiting"; } }
+                            Legend { title: "Working"; Light { state: "working"; } }
+                            Legend { title: "Monitoring a script"; subtitle: "Done, with a Monitor script still running"; Light { state: "monitor"; } }
+                            Legend { title: "Waiting on a shell"; subtitle: "Done, with a background shell command still running"; Light { state: "shell"; } }
+                            Legend { title: "Done"; subtitle: "Its last turn has ended"; Light { state: "done"; } }
+                            Legend { title: "Idle"; subtitle: "Started, no turn run yet"; Light { state: "idle"; } }
+                            Legend { title: "Muted"; subtitle: "Every session of the account is muted"; Light { state: "muted"; } }
+                        }
+                    }
+                    GroupBox {
+                        title: "Agents";
+                        VerticalLayout {
+                            Legend { title: "Claude Code"; Mark { agent: 0; } }
+                            Legend { title: "Codex"; Mark { agent: 1; } }
+                        }
+                    }
+                    GroupBox {
+                        title: "Usage limits";
+                        VerticalLayout {
+                            Text {
+                                text: "A bar per window (5h, weekly…) under each account in the flyout, and the 5h one over the weekly one under its light in the icon. A bar empties as the window is used";
+                                wrap: word-wrap; font-size: 0.85rem; color: Theme.dim;
+                            }
+                            Legend { title: "Plenty left"; subtitle: "More than 20 % of the window left"; Bar { width: 48px; left: 0.7; level: 0; } }
+                            Legend { title: "Running low"; subtitle: "20 % or less left"; Bar { width: 48px; left: 0.15; level: 1; } }
+                            Legend { title: "Used up"; subtitle: "Sessions of this account stop until the window resets"; Bar { width: 48px; left: 0; level: 2; } }
+                        }
+                    }
+                    GroupBox {
+                        title: "Flyout buttons";
+                        VerticalLayout {
+                            Legend { title: "Mute"; subtitle: "Keeps a session out of its account's light in the icon; the crossed eye shows it is muted"; IconButton { icon: "eye"; } }
+                            Legend { title: "Check the usage limits"; subtitle: "Asks for an account's limits and reset times now"; IconButton { icon: "refresh"; } }
+                            Legend { title: "Resume when the limit resets"; subtitle: "Lit while a resume is planned; press again to cancel"; IconButton { icon: "alarm"; on: true; } }
+                        }
+                    }
+                }
+            }
+        }
+        Tab {
+            title: "About";
+            ScrollView {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+                    alignment: start;
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 10px;
+                        Mark { agent: 0; size: 28px; }
+                        Mark { agent: 1; size: 28px; }
+                    }
+                    Text { text: "Claude & Codex Sessions"; font-size: 1.5rem; font-weight: 700; horizontal-alignment: center; }
+                    Text { text: "Version \{root.version}"; color: Theme.dim; horizontal-alignment: center; }
+                    Text {
+                        text: "A light in the tray for every Claude Code and Codex session on this computer, across accounts";
+                        wrap: word-wrap;
+                        horizontal-alignment: center;
+                    }
+                    GroupBox {
+                        title: "Made by Dhia Ben Hamouda";
+                        VerticalLayout {
+                            Link { title: "GitHub"; subtitle: "github.com/Dhia-dbh"; url: "https://github.com/Dhia-dbh"; open(u) => { root.open-url(u); } }
+                            Link { title: "LinkedIn"; subtitle: "linkedin.com/in/dhiabenhamouda"; url: "https://www.linkedin.com/in/dhiabenhamouda/"; open(u) => { root.open-url(u); } }
+                        }
+                    }
+                    GroupBox {
+                        title: "Project";
+                        VerticalLayout {
+                            Text { text: "Not affiliated with Anthropic or OpenAI"; font-size: 0.85rem; color: Theme.dim; }
+                            Link { title: "Source code"; subtitle: "github.com/Dhia-dbh/claude-codex-sessions-tray"; url: "https://github.com/Dhia-dbh/claude-codex-sessions-tray"; open(u) => { root.open-url(u); } }
+                            Link { title: "Report an issue"; subtitle: "Bugs and ideas are welcome"; url: "https://github.com/Dhia-dbh/claude-codex-sessions-tray/issues"; open(u) => { root.open-url(u); } }
+                            Link { title: "License"; subtitle: "MIT"; url: "https://github.com/Dhia-dbh/claude-codex-sessions-tray/blob/main/LICENSE"; open(u) => { root.open-url(u); } }
+                            Link { title: "For Linux: the GNOME extension"; subtitle: "gnome-claude-codex-sessions"; url: "https://github.com/Dhia-dbh/gnome-claude-codex-sessions"; open(u) => { root.open-url(u); } }
+                        }
+                    }
+                    AboutSlint { }
+                }
+            }
+        }
+    }
+}

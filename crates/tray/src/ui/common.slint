@@ -1,0 +1,136 @@
+// Pieces the flyout and the settings window share: the lights, agent marks, limit bars and icon buttons. Their colours
+// are the GNOME extension's (stylesheet.css), and the tray icon's (src/icon.rs): keep them alike.
+
+import { Palette } from "std-widgets.slint";
+
+export global Theme {
+    // the colour of a light, by state name
+    public pure function light(state: string) -> color {
+        if state == "limited" { return #c01c28; }
+        if state == "waiting" { return #e01b24; }
+        if state == "working" { return #e5a50a; }
+        if state == "monitor" { return #9141ac; }
+        if state == "shell" { return #3584e4; }
+        if state == "done" { return #2ec27e; }
+        return #9a9996;
+    }
+    out property <color> claude: #d97757;
+    out property <color> amber: #e5a50a;
+    out property <color> red: #e01b24;
+    out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
+    out property <color> dim: Palette.foreground.with-alpha(0.6);
+    out property <color> faint: Palette.foreground.with-alpha(0.12);
+    out property <color> hover: Palette.foreground.with-alpha(0.08);
+}
+
+// A session's or an account's light: a disc of its state's colour; ringed when limited; a hollow ring when muted.
+export component Light inherits Rectangle {
+    in property <string> state;
+    width: 10px;
+    height: 10px;
+    border-radius: self.width / 2;
+    background: root.state == "muted" ? transparent : Theme.light(root.state);
+    border-width: root.state == "muted" || root.state == "limited" ? 1.5px : 0;
+    border-color: root.state == "limited" ? #ff7b63 : #9a9996;
+    drop-shadow-blur: root.state == "waiting" ? 4px : 0;
+    drop-shadow-color: root.state == "waiting" ? #e01b24cc : transparent;
+}
+
+// An agent's mark: ✳ for Claude Code (drawn, so it needs no font that has it), >_ for Codex.
+export component Mark inherits Rectangle {
+    in property <int> agent;
+    in property <length> size: 14px;
+    width: root.agent == 0 ? root.size : codex.preferred-width;
+    height: root.size;
+    if root.agent == 0: Path {
+        width: root.size;
+        height: root.size;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: Theme.claude;
+        stroke-width: root.size / 6;
+        stroke-line-cap: round;
+        commands: "M 12 2.5 L 12 21.5 M 2.5 12 L 21.5 12 M 5.3 5.3 L 18.7 18.7 M 18.7 5.3 L 5.3 18.7";
+    }
+    codex := Text {
+        visible: root.agent != 0;
+        text: ">_";
+        color: Palette.foreground;
+        font-weight: 700;
+        font-size: root.size * 0.95;
+        font-family: "Consolas";
+        vertical-alignment: center;
+    }
+}
+
+// A limit as a bar that empties as it is used: its colour by what is left (level: 0 plenty, 1 low, 2 none). With
+// sections > 1, small marks rise from its bottom edge at each equal share, half as tall as the bar.
+export component Bar inherits Rectangle {
+    in property <float> left;
+    in property <int> level;
+    in property <int> sections: 1;
+    width: 140px;
+    height: 6px;
+    border-radius: 3px;
+    // used up: the whole track says so
+    background: root.level == 2 ? #e01b2459 : Theme.faint;
+    Rectangle {
+        x: 0;
+        width: parent.width * clamp(root.left, 0, 1);
+        height: parent.height;
+        border-radius: 3px;
+        background: root.level == 2 ? Theme.red : root.level == 1 ? Theme.amber : (Theme.dark ? #f6f5f4 : #3d3d3d);
+    }
+    for k in max(root.sections - 1, 0): Rectangle {
+        x: parent.width * (k + 1) / root.sections - 1px;
+        y: parent.height - 3px;
+        width: 2px;
+        height: 3px;
+        background: (k + 1) / root.sections < root.left
+            ? (Theme.dark ? #000000aa : #ffffffaa)
+            : (Theme.dark ? #ffffff99 : #00000066);
+    }
+}
+
+// A round button with a line icon: refresh, alarm, eye, eye-off. `on`: lit (amber), as the alarm of a planned resume.
+export component IconButton inherits Rectangle {
+    in property <string> icon;
+    in property <bool> on;
+    in property <bool> enabled: true;
+    in property <string> tip;
+    callback clicked;
+    width: 26px;
+    height: 26px;
+    border-radius: 13px;
+    background: root.on ? (area.has-hover ? #e5a50a4d : #e5a50a2e) : area.has-hover && root.enabled ? Theme.hover : transparent;
+    opacity: root.enabled ? 1 : 0.4;
+    accessible-role: button;
+    accessible-label: root.tip;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    property <brush> ink: root.on ? Theme.amber : Palette.foreground;
+    area := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    if root.icon == "refresh": Path {
+        width: 16px; height: 16px;
+        viewbox-width: 24; viewbox-height: 24;
+        stroke: root.ink; stroke-width: 1.8px; fill: transparent;
+        commands: "M 19.5 12 A 7.5 7.5 0 1 1 17.3 6.7 M 18 2.5 L 18 7 L 13.5 7";
+    }
+    if root.icon == "alarm": Path {
+        width: 16px; height: 16px;
+        viewbox-width: 24; viewbox-height: 24;
+        stroke: root.ink; stroke-width: 1.8px; fill: transparent;
+        commands: "M 4.5 13 A 7.5 7.5 0 1 0 19.5 13 A 7.5 7.5 0 1 0 4.5 13 Z M 12 9 L 12 13 L 14.5 15 M 3 6 L 6 3 M 21 6 L 18 3";
+    }
+    if root.icon == "eye" || root.icon == "eye-off": Path {
+        width: 16px; height: 16px;
+        viewbox-width: 24; viewbox-height: 24;
+        stroke: root.ink; stroke-width: 1.8px; fill: transparent;
+        commands: root.icon == "eye"
+            ? "M 2 12 C 5 6 19 6 22 12 C 19 18 5 18 2 12 Z M 9 12 A 3 3 0 1 0 15 12 A 3 3 0 1 0 9 12 Z"
+            : "M 2 12 C 5 6 19 6 22 12 C 19 18 5 18 2 12 Z M 9 12 A 3 3 0 1 0 15 12 A 3 3 0 1 0 9 12 Z M 4 4 L 20 20";
+    }
+}

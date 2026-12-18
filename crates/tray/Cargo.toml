@@ -6,10 +6,15 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
-# The tray runs on Windows and macOS; Linux builds of the workspace (core, hook, tests) don't need the GUI
-# libraries (the GNOME extension is the Linux app).
-[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+[dependencies]
 sessions-core = { path = "../core" }
+
+# The tray runs on Windows and macOS; Linux builds of the workspace (core, hook, tests) don't need the GUI
+# libraries (the GNOME extension is the Linux app). The icon's drawing is plain code, tested everywhere.
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+sessions-platform = { path = "../platform" }
+serde_json.workspace = true
+dirs.workspace = true
 tray-icon = "0.21"
-tao = "0.34"
 notify = "8"
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "unstable-winit-030"] }

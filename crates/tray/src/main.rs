@@ -3,6 +3,11 @@
 
 #[cfg(any(windows, target_os = "macos"))]
 mod app;
+// plain code, tested on every OS; only the app uses it
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
+mod icon;
+#[cfg(any(windows, target_os = "macos"))]
+mod ui;
 
 #[cfg(any(windows, target_os = "macos"))]
 fn main() {

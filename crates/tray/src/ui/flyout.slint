@@ -1,0 +1,234 @@
+// The flyout: a borderless window by the tray icon, opened by a left click and hidden when it loses the focus. One
+// section per agent, then per account: its light, name and refresh button, its limit bars, and its sessions. A session
+// raises its terminal when clicked, and has buttons to mute it and to resume it after its usage limit. The list
+// scrolls past half the screen; the footer stays below it.
+
+import { ScrollView, Switch, Palette } from "std-widgets.slint";
+import { Theme, Light, Mark, Bar, IconButton } from "common.slint";
+
+// One row of the list. kind: 0 an agent's heading, 1 an account's header, 2 a limit, 3 a note, 4 a session,
+// 5 a separator. Each kind uses the fields it needs.
+export struct Row {
+    kind: int,
+    agent: int,
+    // the account's key (agent/account) for a header, the session id for a session
+    key: string,
+    light: string,
+    title: string,
+    text: string,
+    // a limit's other text, shown on hover: when it resets as a time, or as a time left
+    hover-text: string,
+    // what a waiting session asks
+    detail: string,
+    left: float,
+    level: int,
+    sections: int,
+    // a header's limits being checked; a session's resume being planned
+    busy: bool,
+    alarm: bool,
+    alarm-on: bool,
+    muted: bool,
+}
+
+component RowView inherits Rectangle {
+    in property <Row> data;
+    callback activate();
+    callback mute();
+    callback alarm();
+    callback refresh();
+    background: root.data.kind == 4 && session.has-hover ? Theme.hover : transparent;
+    border-radius: 6px;
+    session := TouchArea {
+        enabled: root.data.kind == 4;
+        mouse-cursor: root.data.kind == 4 ? pointer : default;
+        clicked => { root.activate(); }
+    }
+
+    if root.data.kind == 0: HorizontalLayout {
+        padding-left: 12px;
+        padding-top: 8px;
+        padding-bottom: 2px;
+        spacing: 8px;
+        alignment: start;
+        Mark { agent: root.data.agent; y: (parent.height - self.height) / 2; }
+        Text { text: root.data.title; font-weight: 700; vertical-alignment: center; }
+    }
+    if root.data.kind == 1: HorizontalLayout {
+        padding-left: 28px;
+        padding-right: 16px;
+        padding-top: 4px;
+        spacing: 8px;
+        alignment: start;
+        Light { state: root.data.light; y: (parent.height - self.height) / 2; }
+        Text { text: root.data.title; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+        IconButton {
+            icon: "refresh";
+            enabled: !root.data.busy;
+            tip: "Check the usage limits now";
+            clicked => { root.refresh(); }
+        }
+    }
+    if root.data.kind == 2: HorizontalLayout {
+        padding-left: 46px;
+        padding-right: 16px;
+        padding-top: 1px;
+        padding-bottom: 1px;
+        spacing: 10px;
+        Text { text: root.data.title; min-width: 52px; font-size: 0.9rem; vertical-alignment: center; }
+        Bar {
+            left: root.data.left;
+            level: root.data.level;
+            sections: root.data.sections;
+            y: (parent.height - self.height) / 2;
+        }
+        // one text shown, the other on hover; both laid out, so the row keeps the width of the wider
+        Rectangle {
+            horizontal-stretch: 1;
+            min-width: max(a.preferred-width, b.preferred-width);
+            hover := TouchArea { }
+            a := Text {
+                x: 0;
+                text: root.data.text;
+                font-size: 0.9rem;
+                color: Theme.dim;
+                vertical-alignment: center;
+                opacity: hover.has-hover && root.data.hover-text != "" ? 0 : 1;
+            }
+            b := Text {
+                x: 0;
+                text: root.data.hover-text;
+                font-size: 0.9rem;
+                color: Theme.dim;
+                vertical-alignment: center;
+                opacity: hover.has-hover ? 1 : 0;
+            }
+        }
+    }
+    if root.data.kind == 3: HorizontalLayout {
+        padding-left: root.data.agent < 0 ? 12px : 46px;
+        padding-top: 2px;
+        padding-bottom: 2px;
+        Text { text: root.data.text; font-size: 0.9rem; color: Theme.dim; wrap: word-wrap; }
+    }
+    if root.data.kind == 4: HorizontalLayout {
+        padding-left: 46px;
+        padding-right: 16px;
+        padding-top: 4px;
+        padding-bottom: 4px;
+        spacing: 10px;
+        Light { state: root.data.light; y: (parent.height - self.height) / 2; }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            opacity: root.data.muted ? 0.45 : 1;
+            HorizontalLayout {
+                spacing: 6px;
+                Text { text: root.data.title; font-weight: 700; overflow: elide; max-width: 150px; }
+                Text { text: root.data.text; overflow: elide; horizontal-stretch: 1; }
+            }
+            if root.data.detail != "": Text {
+                text: root.data.detail;
+                font-size: 0.85rem;
+                color: Theme.dim;
+                wrap: word-wrap;
+            }
+        }
+        if root.data.alarm: IconButton {
+            icon: "alarm";
+            on: root.data.alarm-on;
+            enabled: !root.data.busy;
+            tip: root.data.alarm-on ? "Cancel the resume" : "Resume when the usage limit resets";
+            clicked => { root.alarm(); }
+        }
+        IconButton {
+            icon: root.data.muted ? "eye-off" : "eye";
+            tip: root.data.muted ? "Unmute: show this session in the tray icon" : "Mute: keep this session out of the tray icon";
+            clicked => { root.mute(); }
+        }
+    }
+    if root.data.kind == 5: HorizontalLayout {
+        padding-top: 6px;
+        padding-bottom: 2px;
+        Rectangle { height: 1px; background: Theme.faint; }
+    }
+}
+
+export component Flyout inherits Window {
+    in property <[Row]> rows;
+    // half the screen, less the footer
+    in property <length> max-list-height: 420px;
+    in property <int> check-minutes: 15;
+    in-out property <bool> auto-check;
+    callback activate(string);
+    callback mute(string);
+    callback alarm(string);
+    callback refresh(string);
+    callback auto-check-toggled(bool);
+    callback open-settings();
+    callback dismiss();
+
+    title: "Claude & Codex Sessions";
+    no-frame: true;
+    always-on-top: true;
+    width: 420px;
+    height: content.preferred-height;
+    background: Palette.background;
+    forward-focus: keys;
+
+    Rectangle {
+        border-width: 1px;
+        border-color: Theme.faint;
+    }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.dismiss();
+                return accept;
+            }
+            reject
+        }
+        content := VerticalLayout {
+            padding: 6px;
+            ScrollView {
+                height: min(list.preferred-height, root.max-list-height);
+                content-height: list.preferred-height;
+                content-width: self.visible-width;
+                list := VerticalLayout {
+                    width: parent.width;
+                    for row in root.rows: RowView {
+                        data: row;
+                        activate => { root.activate(row.key); }
+                        mute => { root.mute(row.key); }
+                        alarm => { root.alarm(row.key); }
+                        refresh => { root.refresh(row.key); }
+                    }
+                }
+            }
+            Rectangle { height: 1px; background: Theme.faint; }
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 16px;
+                padding-top: 6px;
+                spacing: 8px;
+                Text { text: "Check usage limits every \{root.check-minutes} min"; vertical-alignment: center; horizontal-stretch: 1; }
+                Switch {
+                    checked <=> root.auto-check;
+                    toggled => { root.auto-check-toggled(self.checked); }
+                }
+            }
+            settings := Rectangle {
+                height: 34px;
+                border-radius: 6px;
+                background: settings-area.has-hover ? Theme.hover : transparent;
+                settings-area := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.open-settings(); }
+                }
+                HorizontalLayout {
+                    padding-left: 12px;
+                    Text { text: "Settings…"; vertical-alignment: center; }
+                }
+            }
+        }
+    }
+}

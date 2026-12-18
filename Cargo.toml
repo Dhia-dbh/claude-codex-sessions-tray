@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/core", "crates/platform", "crates/hook", "crates/tray"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.9.0"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/Dhia-dbh/claude-codex-sessions-tray"
@@ -12,6 +12,7 @@ repository = "https://github.com/Dhia-dbh/claude-codex-sessions-tray"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 dirs = "5"
+chrono = { version = "0.4.42", default-features = false, features = ["clock", "std"] }
 
 # small and fast: this runs as a background app and as a hook on every Claude Code event
 [profile.release]
