@@ -110,9 +110,10 @@ impl Table {
         self.process(pid).map(|p| lossy(p.cmd())).unwrap_or_default()
     }
 
+    /// A variable of its environment. Names are matched as the OS does: on Windows, whatever their case (`PATH` is
+    /// usually `Path` there).
     pub fn env(&mut self, pid: u32, name: &str) -> Option<String> {
-        let prefix = format!("{name}=");
-        self.process(pid)?.environ().iter().find_map(|e| Some(e.to_str()?.strip_prefix(&prefix)?.to_string()))
+        self.process(pid)?.environ().iter().find_map(|e| env_value(e.to_str()?, name))
     }
 
     pub fn cwd(&mut self, pid: u32) -> Option<String> {
@@ -186,6 +187,13 @@ impl Table {
     }
 }
 
+/// The value of `entry` (`NAME=value`) if it is the variable `name`.
+fn env_value(entry: &str, name: &str) -> Option<String> {
+    let (key, value) = entry.split_once('=')?;
+    let same = if cfg!(windows) { key.eq_ignore_ascii_case(name) } else { key == name };
+    same.then(|| value.to_string())
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Background {
     Monitor,
@@ -221,6 +229,14 @@ mod tests {
     #[test]
     fn finds_nothing_without_a_match() {
         assert_eq!(agent_ancestor(|_, _| false), None);
+    }
+
+    #[test]
+    fn matches_environment_names_as_the_os_does() {
+        assert_eq!(env_value("CODEX_HOME=C:/x", "CODEX_HOME").as_deref(), Some("C:/x"));
+        assert_eq!(env_value("A=b=c", "A").as_deref(), Some("b=c"));
+        assert_eq!(env_value("CODEX_HOMES=x", "CODEX_HOME"), None);
+        assert_eq!(env_value("Path=C:/bin", "PATH").is_some(), cfg!(windows));
     }
 
     #[test]
