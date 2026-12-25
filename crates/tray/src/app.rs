@@ -638,7 +638,13 @@ impl App {
         });
         if !self.flyout_events {
             self.flyout_events = true;
-            self.flyout.window().on_winit_window_event(|_, event| {
+            self.flyout.window().on_winit_window_event(|_window, event| {
+                // the first time, the window is created only after show(), too late for the call above
+                #[cfg(windows)]
+                if let winit::event::WindowEvent::Focused(true) = event {
+                    use winit::platform::windows::WindowExtWindows;
+                    _window.with_winit_window(|w| w.set_skip_taskbar(true));
+                }
                 if let winit::event::WindowEvent::Focused(false) = event {
                     act(|app| {
                         // a window that just showed may lose the focus to the click that opened it
