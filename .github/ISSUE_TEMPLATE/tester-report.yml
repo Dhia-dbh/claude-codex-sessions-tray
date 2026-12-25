@@ -1,0 +1,38 @@
+name: Tester report
+description: You tried the app on your PC. Tell what worked and what did not.
+title: "Tester report: "
+body:
+  - type: markdown
+    attributes:
+      value: Thank you for trying it. Two minutes is enough, and "it all works" is useful too.
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows
+      options: [Windows 11 on Intel or AMD, Windows 11 on ARM, Windows 10, Another]
+    validations: { required: true }
+  - type: checkboxes
+    id: used
+    attributes:
+      label: What do you use?
+      options:
+        - label: Claude Code in Windows
+        - label: Codex in Windows
+        - label: Either of them inside WSL
+        - label: Several accounts
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What worked?
+      options:
+        - label: The installer
+        - label: The icon by the clock changes with my sessions
+        - label: The list shows the right sessions
+        - label: The usage limits are right
+        - label: Clicking a session brings its terminal to the front
+        - label: Uninstalling
+  - type: textarea
+    id: broke
+    attributes:
+      label: What broke, or felt wrong?
+      description: A screenshot helps. Hide the project names you would rather not show.
