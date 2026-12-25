@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Flyout**: no taskbar button the first time it opens.
+- Tried on real Windows (x64 and ARM) with simulated sessions: install, flyout, settings, uninstall.
+
 ## 0.9.0
 
 Feature complete for Windows; to be tried on a real Windows machine before 1.0.

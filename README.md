@@ -15,9 +15,11 @@ files and the same behaviour. macOS is planned.
 
 <p align="center"><img src="docs/screenshots/flyout.png" alt="The flyout: Claude Code accounts Work and Personal, a Codex account, each with its 5h and weekly limit bars and its sessions" width="422"></p>
 
-> **Status: 0.9, feature complete for Windows.** Everything below is built and tested (on Linux, and as Windows
-> programs under Wine, including typing into a console and raising its window). It has not yet been tried on a real
-> Windows machine with real Claude Code and Codex sessions; that check comes before 1.0. Reports are welcome.
+> **Status: 0.9, feature complete for Windows.** Everything below is built and tested. The released installer has been
+> tried on real Windows (Server 2025 on x64, Windows 11 on ARM): it installs, shows simulated Claude Code and Codex
+> sessions with their limits, and uninstalls cleanly. It has not yet been used with real sessions on a real Windows
+> machine; that check comes before 1.0. If you try it, please
+> [tell how it went](https://github.com/Dhia-dbh/claude-codex-sessions-tray/issues/new?template=tester-report.yml).
 
 ## What it shows
 
